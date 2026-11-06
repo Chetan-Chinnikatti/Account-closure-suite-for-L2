@@ -1,0 +1,83 @@
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+
+# Secrets
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+
+# AWS
+.aws/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Test cache
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-project
+*.sublime-workspace
+
+# User configuration (CRITICAL - contains credentials)
+.l2_suite/
+~/.l2_suite/
+config/
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+tmp/
+
+# OS-specific
+Thumbs.db
+.DS_Store
+
+# Audit logs (should not be in repo)
+L2_Audit_Logs/
+audit_logs/
+*.log
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Editor lockfiles
+.editor
+.lock
+
+# Compiled files
+*.pyc
+*.pyo
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# other files
+Postman_Collections/

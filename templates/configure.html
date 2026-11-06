@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>L2 Suite Configuration</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 p-8 text-slate-900">
+  <main class="mx-auto max-w-5xl">
+    <header class="mb-6">
+      <div>
+        <h1 class="text-3xl font-bold">L2 Suite API Configuration</h1>
+        <p class="mt-2 text-slate-600">Credentials are kept only in this application's memory. Sessions expire after 4 hours unless you choose Stay during a running request to add 10 minutes. They are never saved to disk. Non-secret settings are saved locally.</p>
+      </div>
+    </header>
+    <div id="settingsNotice" role="status" hidden class="mb-5 rounded-lg border px-4 py-3 text-sm"></div>
+    <form id="settingsForm" novalidate class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+      <div id="settingsError" role="alert" hidden class="m-6 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"></div>
+      <div id="settingsFields" class="space-y-8 p-6">
+        <fieldset>
+          <legend class="mb-3 text-2xl font-bold text-black">ForgeRock - JWT profile</legend>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="text-sm font-medium">
+              <label for="frServiceAccountId">Service Account ID</label>
+              <div class="mt-1 flex items-center gap-2">
+                <input id="frServiceAccountId" name="forgerock_service_account_id" type="password" required autocomplete="current-password" class="min-w-0 flex-1 rounded border border-slate-300 p-2">
+                <button type="button" data-toggle-password="frServiceAccountId" aria-label="Show Service Account ID" aria-pressed="false" title="Show password" class="password-toggle flex-shrink-0 rounded border border-slate-300 p-2 text-slate-600 hover:bg-yellow-50"></button>
+              </div>
+            </div>
+            <div class="col-span-2 text-sm font-medium">
+              <label for="frPrivateJwk">Private RSA JWK JSON</label>
+              <div class="mt-1 flex items-center gap-2">
+                <input id="frPrivateJwk" name="forgerock_private_jwk" type="password" required autocomplete="current-password" autocapitalize="off" spellcheck="false" class="min-w-0 flex-1 rounded border border-slate-300 p-2 font-mono text-xs">
+                <!-- <input id="frPrivateJwk" name="forgerock_private_jwk" type="password" required autocomplete="current-password" class="min-w-0 flex-1 rounded border border-slate-300 p-2 font-mono text-xs"> -->
+                <button type="button" data-toggle-password="frPrivateJwk" aria-label="Show Private RSA JWK JSON" aria-pressed="false" title="Show password" class="password-toggle flex-shrink-0 rounded border border-slate-300 p-2 text-slate-600 hover:bg-yellow-50"></button>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="mb-3 text-2xl font-bold text-black">CMDM - Search Party and Write Party</legend>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="text-sm font-medium">
+              <label for="cmdLookupPassword">CMDM Search Party Password</label>
+              <div class="mt-1 flex items-center gap-2">
+                <input id="cmdLookupPassword" name="cmd_lookup_password" type="password" required autocomplete="current-password" class="min-w-0 flex-1 rounded border border-slate-300 p-2">
+                <button type="button" data-toggle-password="cmdLookupPassword" aria-label="Show CMDM Search Party Password" aria-pressed="false" title="Show password" class="password-toggle flex-shrink-0 rounded border border-slate-300 p-2 text-slate-600 hover:bg-yellow-50"></button>
+              </div>
+            </div>
+            <div class="text-sm font-medium">
+              <label for="cmdDeletePassword">CMDM Write Party Password</label>
+              <div class="mt-1 flex items-center gap-2">
+                <input id="cmdDeletePassword" name="cmd_delete_password" type="password" required autocomplete="current-password" class="min-w-0 flex-1 rounded border border-slate-300 p-2">
+                <button type="button" data-toggle-password="cmdDeletePassword" aria-label="Show CMDM Write Party Password" aria-pressed="false" title="Show password" class="password-toggle flex-shrink-0 rounded border border-slate-300 p-2 text-slate-600 hover:bg-yellow-50"></button>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="mb-3 text-2xl font-bold text-black">CDL - OAuth2 client credentials</legend>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="text-sm font-medium">
+              <label for="cdlClientId">Client ID</label>
+              <div class="mt-1 flex items-center gap-2">
+                <input id="cdlClientId" name="cdl_client_id" type="password" required autocomplete="current-password" class="min-w-0 flex-1 rounded border border-slate-300 p-2">
+                <button type="button" data-toggle-password="cdlClientId" aria-label="Show Client ID" aria-pressed="false" title="Show password" class="password-toggle flex-shrink-0 rounded border border-slate-300 p-2 text-slate-600 hover:bg-yellow-50"></button>
+              </div>
+            </div>
+            <div class="text-sm font-medium">
+              <label for="cdlClientSecret">Client Secret</label>
+              <div class="mt-1 flex items-center gap-2">
+                <input id="cdlClientSecret" name="cdl_client_secret" type="password" required autocomplete="current-password" class="min-w-0 flex-1 rounded border border-slate-300 p-2">
+                <button type="button" data-toggle-password="cdlClientSecret" aria-label="Show Client Secret" aria-pressed="false" title="Show password" class="password-toggle flex-shrink-0 rounded border border-slate-300 p-2 text-slate-600 hover:bg-yellow-50"></button>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="mb-3 text-2xl font-bold text-black">Request behavior</legend>
+          <div class="grid grid-cols-2 gap-4">
+            <label class="text-sm font-medium">Timeout (seconds)<input id="requestTimeout" type="number" min="1" max="120" step="0.5" required value="30" class="mt-1 w-full rounded border border-slate-300 p-2"></label>
+            <label class="text-sm font-medium">Verification Delay (seconds)<input id="verifyDelay" type="number" min="0" max="10" step="0.1" required value="0.5" class="mt-1 w-full rounded border border-slate-300 p-2"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="mb-3 flex items-center gap-2 text-2xl font-bold text-black">
+            Completion comments
+            <span class="relative inline-flex">
+              <button id="commentHelpButton" type="button" aria-label="Completion comments help"
+                      aria-controls="commentHelpText" aria-expanded="false"
+                      class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-400 text-xs font-bold text-slate-600 hover:border-yellow-500 hover:bg-yellow-50">i</button>
+              <span id="commentHelpText" role="tooltip" hidden
+                    class="absolute left-7 top-0 z-10 w-80 rounded-lg border border-slate-300 bg-white p-3 text-sm font-normal text-slate-700 shadow-lg">
+                You can enter your customised comments here. Make sure you add the email field as XXXXEMAILXXXX.
+              </span>
+            </span>
+          </legend>
+          <label class="text-sm font-medium">
+            Comments template
+            <textarea id="commentTemplate" rows="4" required class="mt-1 w-full rounded border border-slate-300 p-2">Hi,
+
+As requested, online account on "XXXXEMAILXXXX" has been closed now. Please advise the customer to re-register.</textarea>
+          </label>
+        </fieldset>
+      </div>
+      <div class="flex justify-end border-t border-slate-200 p-6">
+        <!-- <button id="saveSettingsButton" type="submit" class="rounded-lg px-5 py-2.5 font-semibold text-slate-900 hover:bg-yellow-400 disabled:bg-slate-400" style="background-color: #ffd301;">Start Credential Session</button> -->
+        <button id="saveSettingsButton" type="submit" class="rounded-lg px-5 py-2.5 font-semibold text-slate-900 hover:bg-yellow-400 disabled:bg-slate-400" style="background-color: #ffd301;">Save Credentials and Start Session</button>
+      </div>
+    </form>
+  </main>
+  <script src="/static/configure.js?v=20261106-1" defer></script>
+</body>
+</html>
