@@ -295,3 +295,5 @@ field. It does not purge the current review, outcomes, or credential session.
 python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
+# AccountClosureSuite
+Web Application which is used to automate the account closure process for Digital L2 support to fulfil Account closure requests.
