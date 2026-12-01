@@ -81,3 +81,9 @@ audit_logs/
 
 # other files
 Postman_Collections/
+
+# Local development files
+/tests/
+/README.md
+/requirements-dev.txt
+/.github/copilot-instructions.md
