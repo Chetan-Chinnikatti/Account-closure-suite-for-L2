@@ -244,8 +244,7 @@ class CdlCredentials(_SecretRecord):
 class CredentialSet(_SecretRecord):
     """Credentials grouped by target system.
 
-    Pass each integration only its own group (``forgerock``, ``cmd`` or
-    ``cdl``), never the whole set.
+    Pass each integration only its own group, never the whole set.
     """
 
     __slots__ = ()

@@ -73,3 +73,18 @@ def test_settings_round_trip_is_atomic_and_secret_free(tmp_path: Path) -> None:
     ):
         assert secret not in text
     assert not list(path.parent.glob(".config-*.json"))
+
+
+def test_legacy_holdings_settings_do_not_prevent_loading(tmp_path: Path) -> None:
+    path = tmp_path / "settings.json"
+    settings = make_settings()
+    legacy = settings.model_dump(mode="json")
+    legacy["holdings"] = {"url": "https://holdings.example/holdings"}
+    path.write_text(json.dumps(legacy), encoding="utf-8")
+    manager = SettingsManager(path)
+
+    loaded = manager.load()
+    assert loaded == settings
+    assert loaded is not None
+    manager.save(loaded)
+    assert "holdings" not in json.loads(path.read_text(encoding="utf-8"))

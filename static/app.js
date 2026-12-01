@@ -407,7 +407,10 @@ function cmdRows(cmd) {
     return [["Status", cmd.message || "FRID not found in CMDM"]];
   }
   if (cmd.status === "error" || cmd.status === "ambiguous") {
-    return [["Status", cmd.message || "CMDM lookup failed"]];
+    return [
+      ["Status", cmd.message || "CMDM lookup failed"],
+      ...(cmd.frids || []).map((frid, index) => [`FRID ${index + 1}`, frid]),
+    ];
   }
   const rows = [
     ["GUID", cmd.guid],
@@ -424,8 +427,17 @@ function cmdRows(cmd) {
       ]);
     });
   }
-  rows.push(...cmdBeamRows(cmd));
+  rows.push(...cmdInactiveVixaRows(cmd), ...cmdBeamRows(cmd));
   return rows;
+}
+
+function cmdInactiveVixaRows(cmd, separator = "\n") {
+  return (cmd.inactive_vixa_policies || []).map((policy, index) => [
+    `Inactive VIXA Policy ${index + 1}`,
+    [policyDisplayValue(policy, separator), policy.contract_status]
+      .filter(Boolean)
+      .join(separator),
+  ]);
 }
 
 function cmdBeamRows(cmd) {
@@ -449,7 +461,7 @@ function policyDisplayValue(policy, separator = "\n") {
     .join(separator);
 }
 
-function cdlRows(cdl) {
+function cdlRows(cdl, formatted = false) {
   if (cdl.status === "no_records") {
     return [["Status", cdl.message || "FRID not found in CDL"]];
   }
@@ -461,7 +473,13 @@ function cdlRows(cdl) {
     rows.push(["Policy Association", "No policy associations"]);
   } else {
     cdl.policy_numbers.forEach((policyNumber, index) => {
-      rows.push([`Policy Association ${index + 1}`, policyNumber]);
+      const details = cdl.policy_details?.[policyNumber];
+      const status = details?.status || "Status unavailable";
+      const association = formatted
+        ? `${policyNumber} (${status})`
+        : `${policyNumber} - ${status}`;
+      const beam = details?.product_identifier === "BEAM" ? " - BEAM" : "";
+      rows.push([`Policy Association ${index + 1}`, `${association}${beam}`]);
     });
   }
   return rows;
@@ -531,7 +549,9 @@ function createFormattedDetailsCard(customer) {
   const cmd = customer.cmd;
   let formattedCmdRows;
   if (cmd.status !== "found") {
-    formattedCmdRows = [["Status", cmd.message || "CMDM lookup failed"]];
+    formattedCmdRows = cmd.status === "ambiguous"
+      ? cmdRows(cmd)
+      : [["Status", cmd.message || "CMDM lookup failed"]];
   } else {
     let fridDisplay = cmd.frid;
     if (cmd.frid && customer.forgerock.frid) {
@@ -556,10 +576,10 @@ function createFormattedDetailsCard(customer) {
         "Has No Active Policies",
       ]);
     }
-    formattedCmdRows.push(...cmdBeamRows(cmd));
+    formattedCmdRows.push(...cmdInactiveVixaRows(cmd, " "), ...cmdBeamRows(cmd));
   }
   const formattedCdlRows = customer.cdl.status === "found"
-    ? cdlRows(customer.cdl)
+    ? cdlRows(customer.cdl, true)
     : [["Status", customer.cdl.message || "CDL lookup failed"]];
   const sections = [
     ["ForgeRock", [
@@ -574,21 +594,26 @@ function createFormattedDetailsCard(customer) {
     ["CMDM", formattedCmdRows],
     ["CDL", formattedCdlRows],
   ];
+  const text = sections.map(([system, rows]) => (
+    `${system}: ${rows.map(
+      ([label, value]) => `${label}: ${displayValue(value).replaceAll("\n", " ")}`
+    ).join(", ")}`
+  )).join("\n");
+  return createCopyableTextPanel("Formatted customer details", text);
+}
+
+function createCopyableTextPanel(title, text) {
   const card = document.createElement("article");
   card.className = "rounded-xl border border-slate-200 bg-slate-50 p-5";
   const header = document.createElement("div");
   header.className = "mb-4 flex items-center justify-between gap-3";
   const heading = document.createElement("h3");
   heading.className = "text-lg font-bold";
-  heading.textContent = "Formatted customer details";
-  const text = sections.map(([system, rows]) => (
-    `${system}: ${rows.map(
-      ([label, value]) => `${label}: ${displayValue(value).replaceAll("\n", " ")}`
-    ).join(", ")}`
-  )).join("\n");
+  heading.textContent = title;
+  const description = title.toLowerCase();
   const copyButton = createCopyIconButton(
-    async () => copyText(text, "formatted customer details"),
-    "Copy formatted customer details"
+    () => copyText(text, description),
+    `Copy ${description}`
   );
   header.append(heading, copyButton);
   const pre = document.createElement("pre");

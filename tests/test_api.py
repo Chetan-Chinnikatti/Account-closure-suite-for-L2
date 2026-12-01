@@ -99,7 +99,7 @@ def test_setup_page_and_shipped_defaults(tmp_path: Path) -> None:
         "Completion comments"
     )
     assert 'id="completionPanel"' not in page.text
-    assert 'configure.js?v=20261106-1' in page.text
+    assert 'configure.js?v=20261201-2' in page.text
     assert 'id="commentTemplate"' in page.text
     assert script.status_code == 200
     assert "function setActiveTab" not in script.text
@@ -124,6 +124,7 @@ def test_setup_page_and_shipped_defaults(tmp_path: Path) -> None:
     assert defaults["cmd"]["delete_username"] == "pega_user"
     assert defaults["cdl"]["tenant_id"] == "aa-justice-prod"
     assert defaults["cdl"]["scope"] == ""
+    assert defaults["cdl"]["policy_lookup_path"] == "/api/v1/policies"
 
 
 def test_index_and_static_assets_are_served(tmp_path: Path) -> None:
@@ -147,7 +148,7 @@ def test_index_and_static_assets_are_served(tmp_path: Path) -> None:
     ) in index.text
     assert script.status_code == 200
     assert "confirmMixedPolicyClosure" in script.text
-    assert 'app.js?v=20261106-1' in index.text
+    assert 'app.js?v=20261201-2' in index.text
     assert index.text.index('id="deletionSummarySection"') < index.text.index(
         'id="commentsSection"'
     )

@@ -125,6 +125,8 @@ def test_setup_page_is_served_with_masked_credential_fields(
         'type="password" required autocomplete="current-password"'
     ) in page.text
     assert '<textarea id="frPrivateJwk"' not in page.text
+    assert 'id="holdingsUsername"' not in page.text
+    assert 'id="holdingsPassword"' not in page.text
     assert "never saved to disk" in page.text
 
 
@@ -141,12 +143,13 @@ def test_setup_data_returns_defaults_without_secret_values(
     assert body["defaults"]["forgerock"]["client_id"] == "service-account"
     assert body["defaults"]["cdl"]["tenant_id"] == "aa-justice-prod"
     assert body["defaults"]["cdl"]["tenant_header_name"] == "x-cdl-tenant-id"
+    assert "holdings" not in body["defaults"]
     assert body["settings"] is None
     assert body["session"]["active"] is False
     assert body["session"]["reason"] == "no_session"
 
 
-def test_six_credentials_with_fixed_defaults_start_session(
+def test_credentials_with_fixed_defaults_start_session(
     tmp_path: Path,
 ) -> None:
     app, _, settings_manager = make_test_app(tmp_path)

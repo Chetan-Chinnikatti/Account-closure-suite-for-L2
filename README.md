@@ -7,7 +7,7 @@ each deletion.
 ## Requirements
 
 - Python 3.10 or newer
-- Network access to the three configured APIs
+- Network access to the configured ForgeRock, CMDM, and CDL APIs
 - macOS for `start.sh`, or Windows for `start.bat`
 
 No endpoint or credential is built into the application. The server binds only
@@ -75,10 +75,9 @@ also accepted. You can still paste it manually from a secure note.
   verification delay and comment template; fixed API settings are always read
   from `config/api-defaults.json`, not overridden by older saved settings.
 
-The setup page has six credential fields, which are never pre-filled or saved:
+The setup page has six credential fields, which the app never pre-fills or saves:
 ForgeRock Service Account ID and Private RSA JWK JSON; CMDM Search Party
-Password and Write Party Password; CDL Client ID and Client Secret. Their
-masking, visibility controls and password-manager support are unchanged.
+Password and Write Party Password; and CDL Client ID and Client Secret.
 CMDM usernames and CDL Tenant ID are approved non-secret identifiers supplied
 by `config/api-defaults.json`; do not store passwords or private keys there.
 
@@ -128,7 +127,8 @@ are stored in `config/api-defaults.json`:
   client ID and scopes
 - CMD base URL, lookup path, soft-delete URL, source name, and Search/Write
   Party usernames
-- CDL API base URL, lookup/delete paths, OAuth2 token endpoint, and tenant
+- CDL API base URL, association lookup/delete paths, policy details lookup
+  path, OAuth2 token endpoint, and tenant
   header name, tenant ID, and optional scope (empty by default)
 
 Edit these in `config/api-defaults.json`, then reload the setup page and start
@@ -166,8 +166,10 @@ request is sent.
   the `FRGRKID` identifier, and only active (`Active` or `Open-Active`) MPH,
   NC, VB, ASSOCMBR, ND, and JPH contract roles. Each policy is shown as the
   policy number followed by its product code in brackets, for example
-  `9AAMOB8765H745 (Motor)`, then the role type. Contract status is not
-  displayed, and non-active policies are never listed.
+  `9AAMOB8765H745 (Motor)`, then the role type. Inactive VIXA policies in
+  those roles are listed separately with their contract status, even when
+  other policies exist. Other inactive products are not listed. Inactive
+  VIXA policies do not change deletion targets or require confirmation.
 - Shows **Has No Active Policies** when no qualifying roles exist.
 - After validating the search GUID and FRID, sends the SOAP `getPartyRequest`
   to the configured Write Party URL using the existing Write Party username
@@ -191,7 +193,8 @@ request is sent.
   CDL deletion.
 - Blocks every deletion and requires manual investigation unless CMDM returns
   exactly one party, one `rowidObject`, and one `FRGRKID` matching the
-  ForgeRock `_id`.
+  ForgeRock `_id`. When CMDM returns multiple FRIDs, the CMDM card and
+  formatted customer details list them alongside the blocking message.
 - When active VIXA and non-VIXA policies coexist, displays **The account
   contains active VIXA policy along with other active policies.** and keeps
   **Confirm Delete** available. Selecting it opens a Yes/No confirmation.
@@ -212,6 +215,16 @@ request is sent.
   `FRGRKID` identifier matches.
 
 ### CDL
+
+- For each policy number associated with the FRID, calls the policy details
+  endpoint using `GET /api/v1/policies?policyNumber=...` by default, with the
+  same bearer token and tenant header. The review shows the matching policy's
+  top-level status after the number, and adds **BEAM** if either policy event
+  identifies it. Other product identifiers aren't displayed.
+- If details are unavailable or the response doesn't uniquely match the
+  number, the association remains visible with **Status unavailable**.
+  Details lookups are for the review only; they don't change deletion or
+  verification rules. Raw policy details aren't shown in the live console.
 
 - Obtains a token with the OAuth2 client credentials grant and HTTP Basic
   client authentication.

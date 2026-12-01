@@ -19,6 +19,72 @@ from app.orchestrator import Orchestrator, WorkflowError
 from tests.test_config_audit import make_credentials, make_settings
 
 
+@pytest.mark.asyncio
+async def test_cdl_enriches_each_policy_without_losing_unavailable_associations() -> None:
+    numbers = ["FAIL", "BEAM & 1", "SILVER", "AMBIGUOUS", "NO-MATCH"]
+    looked_up: list[str] = []
+    events: list[Any] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "cdl-auth.example":
+            return httpx.Response(200, json={"access_token": "cdl-token"})
+        if request.url.path == "/api/v1/users/FR-1":
+            return httpx.Response(200, json={
+                "userId": "FR-1",
+                "policies": [{"policyNumber": number} for number in numbers],
+            })
+        assert request.url.path == "/api/v1/policies"
+        assert request.headers["authorization"] == "Bearer cdl-token"
+        assert request.headers["x-cdl-tenant-id"] == "tenant"
+        number = request.url.params["policyNumber"]
+        looked_up.append(number)
+        if number == "FAIL":
+            return httpx.Response(503)
+        policy = {
+            "policyNumber": number,
+            "status": "Confirmed",
+            "eventInEffectNow": {
+                "status": "Not the policy status",
+                "result": {
+                    "grantedDetailsHousehold": {"productIdentifier": "SILVER"},
+                },
+            },
+            "eventCurrent": {
+                "result": {
+                    "grantedDetailsHousehold": {
+                        "productIdentifier": "BEAM" if number == "BEAM & 1" else "SILVER",
+                    },
+                },
+            },
+        }
+        unrelated = {"policyNumber": "OTHER", "status": "Cancelled"}
+        if number == "AMBIGUOUS":
+            return httpx.Response(200, json=[policy, policy])
+        if number == "NO-MATCH":
+            return httpx.Response(200, json=[unrelated])
+        return httpx.Response(200, json=[unrelated, policy])
+
+    async def publish(event: Any) -> None:
+        events.append(event.model_dump(mode="json"))
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        orchestrator = Orchestrator(
+            make_settings(), make_credentials(), publish, client
+        )
+        review = await orchestrator._lookup_cdl("FR-1")
+
+    assert looked_up == numbers
+    assert review.status == "found"
+    assert review.policy_numbers == numbers
+    assert review.model_dump()["policy_details"] == {
+        "BEAM & 1": {"status": "Confirmed", "product_identifier": "BEAM"},
+        "SILVER": {"status": "Confirmed", "product_identifier": None},
+    }
+    log = json.dumps(events)
+    assert "Not the policy status" not in log
+    assert "policyNumber=" not in log
+
+
 CMD_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <ns0:searchPartyResponse xmlns:ns0="urn:cs-rest.informatica.mdm"
  xmlns:ns1="urn:co-base.informatica.mdm"
@@ -182,6 +248,12 @@ async def test_postman_workflow_and_heterogeneous_verification() -> None:
         if host == "cdl.example":
             assert request.headers["authorization"] == "Bearer cdl-token"
             assert request.headers["x-cdl-tenant-id"] == "tenant"
+            if request.url.path == "/api/v1/policies":
+                assert "cdl" not in deleted
+                assert request.url.params["policyNumber"] == "CDL-1"
+                return httpx.Response(200, json=[
+                    {"policyNumber": "CDL-1", "status": "Confirmed"}
+                ])
             if request.method == "DELETE":
                 deleted.add("cdl")
                 assert json.loads(request.content) == {
@@ -230,6 +302,7 @@ async def test_postman_workflow_and_heterogeneous_verification() -> None:
     assert customer.cmd.beam_lookup_error is None
     assert customer.cdl.user_id == "FR-1"
     assert customer.cdl.policy_numbers == ["CDL-1"]
+    assert customer.cdl.policy_details["CDL-1"].status == "Confirmed"
     assert all(outcome.verified for outcome in outcomes)
     assert deleted == {"forgerock", "cmd", "cdl"}
     assert "<ns1:forgeRockId>FR-1</ns1:forgeRockId>" in request_bodies[
@@ -245,7 +318,7 @@ async def test_postman_workflow_and_heterogeneous_verification() -> None:
         or event.endpoint.endswith("/access_token")
     ]
     assert all(
-        event.payload == {"message": "Sensitive token payload hidden"}
+        event.payload == {"message": "Sensitive response payload hidden"}
         for event in token_events
     )
     cmd_delete_event = next(
@@ -1359,7 +1432,9 @@ def test_inactive_vixa_does_not_change_active_non_vixa_flow() -> None:
 
     assert record["has_active_vixa"] is False
     assert [policy.product_code for policy in record["policies"]] == ["HOME"]
-    assert record["inactive_vixa_policies"] == []
+    assert [
+        policy.contract_status for policy in record["inactive_vixa_policies"]
+    ] == ["Closed"]
     assert allowed is True
     assert reason is None
     assert mode == "all"
@@ -1390,7 +1465,7 @@ def test_solitary_inactive_vixa_is_included_for_display_only() -> None:
     assert mode == "all"
 
 
-def test_inactive_vixa_is_hidden_when_an_inactive_non_vixa_policy_exists() -> None:
+def test_only_inactive_vixa_is_displayed_among_inactive_policies() -> None:
     cmd_xml = CMD_XML.replace(
         "<ns2:contractStatus>Open-Active</ns2:contractStatus>",
         "<ns2:contractStatus>Cancelled</ns2:contractStatus>"
@@ -1405,13 +1480,22 @@ def test_inactive_vixa_is_hidden_when_an_inactive_non_vixa_policy_exists() -> No
    <ns2:contractStatus>Closed</ns2:contractStatus>
    <ns2:productCode>HOME</ns2:productCode>
   </ns1:contractRole>
+  <ns1:contractRole>
+   <ns2:contractRoleType>MPH</ns2:contractRoleType>
+   <ns2:contractNumber>VIXA-2</ns2:contractNumber>
+   <ns2:contractStatus>Lapsed</ns2:contractStatus>
+   <ns2:productCode>VIXA</ns2:productCode>
+  </ns1:contractRole>
  </ns0:party>""",
     )
 
     record = Orchestrator._parse_cmd_response(cmd_xml)["parties"][0]
 
     assert record["policies"] == []
-    assert record["inactive_vixa_policies"] == []
+    assert [
+        (policy.contract_number, policy.contract_status)
+        for policy in record["inactive_vixa_policies"]
+    ] == [("ACTIVE-1", "Cancelled"), ("VIXA-2", "Lapsed")]
 
 
 @pytest.mark.asyncio
@@ -1571,6 +1655,7 @@ async def test_multiple_cmd_parties_block_all_deletion() -> None:
     )
 
     assert cmd.status == "ambiguous"
+    assert cmd.frids == ["FR-1", "FR-1"]
     before_delete = requests_made
     with pytest.raises(WorkflowError, match="exactly one party record"):
         await orchestrator.delete_all(customer)
@@ -1840,6 +1925,7 @@ async def test_invalid_cmd_identity_blocks_all_deletion(
 
     assert cmd.status == "ambiguous"
     assert cmd.message is not None and message in cmd.message
+    assert cmd.frids == (["FR-1", "FR-2"] if "FRGRKID" in message else [])
     before_delete = requests_made
     with pytest.raises(WorkflowError, match=message):
         await orchestrator.delete_all(customer)

@@ -21,6 +21,7 @@ from jwt.algorithms import RSAAlgorithm
 from .credential_session import CredentialSet
 from .models import (
     AppSettings,
+    CdlPolicyDetails,
     CdlReview,
     CmdPolicy,
     CmdProduct,
@@ -60,7 +61,7 @@ class WorkflowError(RuntimeError):
 
 
 class Orchestrator:
-    """Coordinates one search or deletion across ForgeRock, CMDM and CDL.
+    """Coordinates customer search and deletion.
 
     ``settings`` holds only non-secret values. Credentials come from the
     in-memory credential session; each system's methods read only that
@@ -279,20 +280,24 @@ class Orchestrator:
             (policy.product_code or "").casefold() == "vixa"
             for policy in active_policies
         )
-        has_explicit_non_vixa = any(
-            bool(policy.product_code)
-            and policy.product_code.casefold() != "vixa"
-            for policy in active_policies
-        )
         has_unclassified_additional_policy = (
             has_vixa
             and len(active_policies) > 1
             and any(not policy.product_code for policy in active_policies)
         )
         has_non_vixa = (
-            has_explicit_non_vixa or has_unclassified_additional_policy
+            Orchestrator._has_explicit_active_non_vixa(cmd_review)
+            or has_unclassified_additional_policy
         )
         return bool(active_policies) and has_vixa, has_non_vixa
+
+    @staticmethod
+    def _has_explicit_active_non_vixa(cmd_review: CmdReview) -> bool:
+        return any(
+            bool(policy.product_code)
+            and policy.product_code.casefold() != "vixa"
+            for policy in cmd_review.active_policies
+        )
 
     async def _lookup_forgerock(self, identifier: str) -> dict[str, Any]:
         token = await self._forgerock_access_token()
@@ -336,9 +341,12 @@ class Orchestrator:
                 message="FRID not found in CMDM",
             )
         parties = search_result["parties"]
+        frids = [value for party in parties for value in party["frids"] if value]
+        multiple_frids = frids if len(frids) > 1 else []
         if len(parties) != 1:
             return CmdReview(
                 status="ambiguous",
+                frids=multiple_frids,
                 message=(
                     "CMDM must return exactly one party record; received "
                     f"{len(parties)}. No deletion was executed; manual "
@@ -349,6 +357,7 @@ class Orchestrator:
         if party["guid_count"] != 1:
             return CmdReview(
                 status="ambiguous",
+                frids=multiple_frids,
                 message=(
                     "CMDM must return exactly one rowidObject; received "
                     f"{party['guid_count']}. No deletion was executed; "
@@ -363,6 +372,7 @@ class Orchestrator:
         if party["frid_count"] != 1:
             return CmdReview(
                 status="ambiguous",
+                frids=multiple_frids,
                 message=(
                     "CMDM must return exactly one FRGRKID identifier; received "
                     f"{party['frid_count']}. No deletion was executed; "
@@ -457,11 +467,67 @@ class Orchestrator:
                 user_id=record["user_id"],
                 message="No policy associations found in CDL",
             )
+        policy_numbers: list[str] = record["policy_numbers"]
+        details: dict[str, CdlPolicyDetails] = {}
+        for number in dict.fromkeys(policy_numbers):
+            try:
+                details[number] = await self._lookup_cdl_policy_details(
+                    number, token
+                )
+            except WorkflowError:
+                # The review displays an unavailable status for this policy.
+                continue
         return CdlReview(
             status="found",
             user_id=record["user_id"],
-            policy_numbers=record["policy_numbers"],
+            policy_numbers=policy_numbers,
+            policy_details=details,
         )
+
+    async def _lookup_cdl_policy_details(
+        self, number: str, token: str
+    ) -> CdlPolicyDetails:
+        response = await self._request(
+            "GET",
+            self._url(
+                str(self.config.cdl.base_url), self.config.cdl.policy_lookup_path
+            ),
+            params={"policyNumber": number},
+            headers=self._cdl_headers(token),
+            payload_logging=False,
+            client=self.private_client,
+        )
+        self._require_success(response, "CDL policy details lookup")
+        try:
+            payload = response.json()
+        except (json.JSONDecodeError, UnicodeError) as exc:
+            raise WorkflowError("CDL policy details returned unreadable JSON") from exc
+        if not isinstance(payload, list):
+            raise WorkflowError("CDL policy details expected a JSON array")
+        matches = [
+            item for item in payload
+            if isinstance(item, dict)
+            and self._optional_string(item.get("policyNumber")) == number
+        ]
+        if len(matches) != 1:
+            raise WorkflowError("CDL policy details did not return a unique match")
+        policy = matches[0]
+        status = self._required_string(
+            policy.get("status"), "CDL policy details did not contain status"
+        )
+        for event_name in ("eventInEffectNow", "eventCurrent"):
+            event = policy.get(event_name)
+            result = event.get("result") if isinstance(event, dict) else None
+            if not isinstance(result, dict):
+                continue
+            for section in result.values():
+                if isinstance(section, dict):
+                    product = self._optional_string(section.get("productIdentifier"))
+                    if product and product.upper() == "BEAM":
+                        return CdlPolicyDetails(
+                            status=status, product_identifier="BEAM"
+                        )
+        return CdlPolicyDetails(status=status)
 
     async def _delete_forgerock(
         self, customer: CustomerReview
@@ -760,6 +826,7 @@ class Orchestrator:
             )
         except httpx.HTTPError as exc:
             elapsed = (time.perf_counter() - started) * 1000
+            error = str(exc) if payload_logging else "Sensitive request details hidden"
             await self.publisher(
                 ConsoleEvent(
                     timestamp=datetime.now().strftime("%H:%M:%S"),
@@ -768,12 +835,12 @@ class Orchestrator:
                     status="ERROR",
                     latency_ms=round(elapsed, 1),
                     request_payload=request_payload,
-                    payload={"error": str(exc)},
+                    payload={"error": error},
                 )
             )
             raise WorkflowError(
                 f"{method.upper()} request failed for "
-                f"{self._display_url(url)}: {exc}"
+                f"{self._display_url(url)}: {error}"
             ) from exc
         elapsed = (time.perf_counter() - started) * 1000
         await self.publisher(
@@ -787,7 +854,7 @@ class Orchestrator:
                 payload=(
                     self._safe_response_payload(response)
                     if payload_logging
-                    else {"message": "Sensitive token payload hidden"}
+                    else {"message": "Sensitive response payload hidden"}
                 ),
             )
         )
@@ -915,7 +982,7 @@ class Orchestrator:
                 if cls._child_text(identifier, "identifierType") == "FRGRKID"
             ]
             active_policies: list[CmdPolicy] = []
-            inactive_policies: list[CmdPolicy] = []
+            inactive_vixa_policies: list[CmdPolicy] = []
             vixa_products: list[CmdProduct] = []
             for role in party:
                 if cls._local_name(role.tag) != "contractRole":
@@ -926,7 +993,8 @@ class Orchestrator:
                 ).upper()
                 contract_number = cls._child_text(role, "contractNumber")
                 product_code = cls._child_text(role, "productCode")
-                if product_code.casefold() == "vixa":
+                is_vixa = product_code.casefold() == "vixa"
+                if is_vixa:
                     vixa_products.append(
                         CmdProduct(
                             product_code=product_code,
@@ -943,19 +1011,8 @@ class Orchestrator:
                 )
                 if cls._is_active_status(status):
                     active_policies.append(policy)
-                else:
-                    inactive_policies.append(policy)
-            inactive_vixa_policies = [
-                policy
-                for policy in inactive_policies
-                if (policy.product_code or "").casefold() == "vixa"
-            ]
-            if (
-                active_policies
-                or len(inactive_policies) != 1
-                or len(inactive_vixa_policies) != 1
-            ):
-                inactive_vixa_policies = []
+                elif is_vixa:
+                    inactive_vixa_policies.append(policy)
             first_name = cls._child_text(party, "firstName")
             last_name = cls._child_text(party, "lastName")
             guid_values = [
@@ -969,6 +1026,7 @@ class Orchestrator:
                     "guid": guid_values[0] if len(guid_values) == 1 else None,
                     "guid_count": len(guid_values),
                     "frid": frids[0] if len(frids) == 1 else None,
+                    "frids": frids,
                     "frid_count": len(frids),
                     "full_name": " ".join(
                         value for value in (first_name, last_name) if value

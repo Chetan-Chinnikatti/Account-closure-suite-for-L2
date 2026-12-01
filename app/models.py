@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, HttpUrl, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    HttpUrl,
+    field_validator,
+)
 
 DEFAULT_COMMENT_TEMPLATE = (
     'Hi,\n\nAs requested, online account on "XXXXEMAILXXXX" has been '
@@ -55,6 +60,7 @@ class CmdConfig(BaseModel):
 class CdlConfig(BaseModel):
     base_url: HttpUrl
     lookup_path: str = Field(default="/api/v1/users/{frid}", min_length=1)
+    policy_lookup_path: str = Field(default="/api/v1/policies", min_length=1)
     delete_path: str = Field(default="/api/v1/users/{frid}", min_length=1)
     token_url: HttpUrl
     client_id: str = Field(min_length=1, repr=False)
@@ -115,6 +121,7 @@ class CdlSettings(BaseModel):
 
     base_url: HttpUrl
     lookup_path: str = Field(default="/api/v1/users/{frid}", min_length=1)
+    policy_lookup_path: str = Field(default="/api/v1/policies", min_length=1)
     delete_path: str = Field(default="/api/v1/users/{frid}", min_length=1)
     token_url: HttpUrl
     scope: str = ""
@@ -191,6 +198,7 @@ class CmdReview(BaseModel):
     guid: str | None = None
     full_name: str | None = None
     frid: str | None = None
+    frids: list[str] = Field(default_factory=list)
     active_policies: list[CmdPolicy] = Field(default_factory=list)
     beam_policy_numbers: list[str] = Field(default_factory=list)
     beam_lookup_error: str | None = None
@@ -200,10 +208,16 @@ class CmdReview(BaseModel):
     message: str | None = None
 
 
+class CdlPolicyDetails(BaseModel):
+    status: str
+    product_identifier: Literal["BEAM"] | None = None
+
+
 class CdlReview(BaseModel):
     status: Literal["found", "no_records", "error"]
     user_id: str | None = None
     policy_numbers: list[str] = Field(default_factory=list)
+    policy_details: dict[str, CdlPolicyDetails] = Field(default_factory=dict)
     message: str | None = None
 
 
