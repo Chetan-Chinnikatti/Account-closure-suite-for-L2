@@ -44,7 +44,8 @@ htmlcov/
 # User configuration (CRITICAL - contains credentials)
 .l2_suite/
 ~/.l2_suite/
-config/
+/config/*
+!/config/.gitkeep
 
 # Temporary files
 *.tmp
