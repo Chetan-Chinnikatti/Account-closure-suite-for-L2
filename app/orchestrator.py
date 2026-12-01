@@ -390,6 +390,7 @@ class Orchestrator:
             full_name=party["full_name"],
             frid=party["frid"],
             active_policies=party["policies"],
+            strata_policy_numbers=party["strata_policy_numbers"],
             inactive_vixa_policies=party["inactive_vixa_policies"],
             vixa_products=party["vixa_products"],
             has_active_vixa=party["has_active_vixa"],
@@ -983,6 +984,7 @@ class Orchestrator:
             ]
             active_policies: list[CmdPolicy] = []
             inactive_vixa_policies: list[CmdPolicy] = []
+            strata_policy_numbers: dict[str, None] = {}
             vixa_products: list[CmdProduct] = []
             for role in party:
                 if cls._local_name(role.tag) != "contractRole":
@@ -993,6 +995,9 @@ class Orchestrator:
                 ).upper()
                 contract_number = cls._child_text(role, "contractNumber")
                 product_code = cls._child_text(role, "productCode")
+                source_system = cls._child_text(role, "contractSourceSystem")
+                if contract_number and source_system.casefold() == "strata":
+                    strata_policy_numbers[contract_number] = None
                 is_vixa = product_code.casefold() == "vixa"
                 if is_vixa:
                     vixa_products.append(
@@ -1008,6 +1013,7 @@ class Orchestrator:
                     contract_role_type=role_type,
                     contract_status=status,
                     product_code=product_code or None,
+                    contract_source_system=source_system or None,
                 )
                 if cls._is_active_status(status):
                     active_policies.append(policy)
@@ -1033,6 +1039,7 @@ class Orchestrator:
                     )
                     or None,
                     "policies": active_policies,
+                    "strata_policy_numbers": list(strata_policy_numbers),
                     "inactive_vixa_policies": inactive_vixa_policies,
                     "vixa_products": vixa_products,
                     "has_active_vixa": any(

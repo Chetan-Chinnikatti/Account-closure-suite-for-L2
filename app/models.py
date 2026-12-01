@@ -186,6 +186,7 @@ class CmdPolicy(BaseModel):
     contract_role_type: Literal["MPH", "NC", "VB", "ASSOCMBR", "ND", "JPH"]
     contract_status: str
     product_code: str | None = None
+    contract_source_system: str | None = None
 
 
 class CmdProduct(BaseModel):
@@ -200,6 +201,7 @@ class CmdReview(BaseModel):
     frid: str | None = None
     frids: list[str] = Field(default_factory=list)
     active_policies: list[CmdPolicy] = Field(default_factory=list)
+    strata_policy_numbers: list[str] = Field(default_factory=list)
     beam_policy_numbers: list[str] = Field(default_factory=list)
     beam_lookup_error: str | None = None
     inactive_vixa_policies: list[CmdPolicy] = Field(default_factory=list)

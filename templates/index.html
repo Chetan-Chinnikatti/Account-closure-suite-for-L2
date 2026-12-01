@@ -157,6 +157,18 @@
     </div>
   </dialog>
 
-  <script src="/static/app.js?v=20261201-3" defer></script>
+  <dialog id="strataReminderDialog" aria-labelledby="strataReminderTitle" aria-describedby="strataReminderMessage"
+          class="w-full max-w-md rounded-xl p-0 shadow-xl backdrop:bg-slate-900/50">
+    <div class="p-6">
+      <h2 id="strataReminderTitle" class="text-lg font-bold text-slate-900">CDL association reminder</h2>
+      <p id="strataReminderMessage" class="mt-3 text-sm text-slate-700">Online account has CDL policy, so please delete this policy number from CDL association table</p>
+      <ul id="strataPolicyNumbers" class="mt-3 list-disc space-y-1 break-words pl-5 text-sm text-slate-700"></ul>
+      <div class="mt-6 flex justify-end">
+        <button id="strataReminderDoneButton" type="button" class="rounded-lg bg-[#ffd301] px-5 py-2.5 font-semibold hover:bg-yellow-400">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/static/app.js?v=20261201-4" defer></script>
 </body>
 </html>

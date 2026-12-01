@@ -36,6 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "connectionStatus", "consolePanel", "toggleConsoleButton",
     "mixedPolicyDialog", "mixedPolicyYesButton", "mixedPolicyNoButton",
     "deleteConfirmDialog", "deleteConfirmYesButton", "deleteConfirmNoButton",
+    "strataReminderDialog", "strataPolicyNumbers", "strataReminderDoneButton",
     "sessionPanel", "sessionStatus", "endSessionButton",
     "sessionWarning", "stayButton",
     "deletionSummarySection", "deletionSummaryText", "deletionSummaryCopy",
@@ -60,6 +61,11 @@ document.addEventListener("DOMContentLoaded", () => {
     elements.deleteButton.focus();
   });
   elements.deleteConfirmDialog.addEventListener("cancel", (event) => event.preventDefault());
+  elements.strataReminderDoneButton.addEventListener("click", closeStrataReminder);
+  elements.strataReminderDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeStrataReminder();
+  });
   elements.mixedPolicyYesButton.addEventListener("click", confirmMixedPolicyClosure);
   elements.mixedPolicyNoButton.addEventListener("click", declineMixedPolicyClosure);
   // The closure decision must be made explicitly with Yes or No.
@@ -325,12 +331,13 @@ function closeMixedPolicyDialog() {
 
 async function deleteCustomer(confirmed) {
   if (!state.sessionId || !state.customer?.deletion_allowed) return;
+  const sessionId = state.sessionId;
   setBusy(elements.deleteButton, true, "Deleting and verifying...");
   hideNotice();
   try {
     const result = await apiRequest("/api/v1/delete", {
       method: "POST",
-      body: JSON.stringify({ session_id: state.sessionId, confirmed }),
+      body: JSON.stringify({ session_id: sessionId, confirmed }),
     });
     state.outcomes = result.outcomes;
     renderOutcomes(result.outcomes);
@@ -338,6 +345,9 @@ async function deleteCustomer(confirmed) {
     renderComments(result.completion_comment);
     elements.outcomeSection.hidden = false;
     elements.outcomeSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (state.sessionId === sessionId) {
+      showStrataReminder(state.customer?.cmd?.strata_policy_numbers);
+    }
   } catch (error) {
     showNotice(error.message, "error");
     elements.deleteButton.disabled = false;
@@ -349,6 +359,22 @@ async function deleteCustomer(confirmed) {
       elements.deleteButton.disabled = true;
     }
   }
+}
+
+function showStrataReminder(policyNumbers) {
+  if (!policyNumbers?.length) return;
+  elements.strataPolicyNumbers.replaceChildren(...policyNumbers.map((number) => {
+    const item = document.createElement("li");
+    item.textContent = number;
+    return item;
+  }));
+  elements.strataReminderDialog.showModal();
+  elements.strataReminderDoneButton.focus();
+}
+
+function closeStrataReminder() {
+  if (elements.strataReminderDialog.open) elements.strataReminderDialog.close();
+  elements.strataPolicyNumbers.replaceChildren();
 }
 
 async function wrapUp() {
@@ -450,7 +476,7 @@ function cmdRows(cmd) {
 function cmdInactiveVixaRows(cmd, separator = "\n") {
   return (cmd.inactive_vixa_policies || []).map((policy, index) => [
     `Inactive VIXA Policy ${index + 1}`,
-    [policyDisplayValue(policy, separator), policy.contract_status]
+    [policyDisplayValue(policy), policy.contract_status]
       .filter(Boolean)
       .join(separator),
   ]);
@@ -467,14 +493,14 @@ function cmdBeamRows(cmd) {
   return rows;
 }
 
-function policyDisplayValue(policy, separator = "\n") {
+function policyDisplayValue(policy) {
   const productCode = policy.product_code?.trim();
   const policyNumber = productCode
     ? `${policy.contract_number} (${productCode})`
     : policy.contract_number;
-  return [policyNumber, policy.contract_role_type]
+  return [policyNumber, policy.contract_role_type, policy.contract_source_system]
     .filter(Boolean)
-    .join(separator);
+    .join(" ");
 }
 
 function cdlRows(cdl, formatted = false) {
@@ -582,7 +608,7 @@ function createFormattedDetailsCard(customer) {
       ["GUID", cmd.guid],
       ...cmd.active_policies.map((policy, index) => [
         `Active Policy ${index + 1}`,
-        policyDisplayValue(policy, " "),
+        policyDisplayValue(policy),
       ]),
       ["FRID", fridDisplay],
     ];
@@ -614,7 +640,7 @@ function createFormattedDetailsCard(customer) {
     `${system}: ${rows.map(
       ([label, value]) => `${label}: ${displayValue(value).replaceAll("\n", " ")}`
     ).join(", ")}`
-  )).join("\n");
+  )).join("\n\n");
   return createCopyableTextPanel("Formatted customer details", text);
 }
 
@@ -847,6 +873,7 @@ function resetWorkflowAfterSearch() {
   elements.deletionWarning.textContent = "";
   closeMixedPolicyDialog();
   closeDeleteConfirmDialog();
+  closeStrataReminder();
   elements.deleteButton.disabled = false;
   elements.deleteButton.textContent = "Confirm Delete";
   elements.commentsSection.hidden = true;
@@ -871,6 +898,7 @@ function purgeFrontendState() {
   elements.deletionWarning.textContent = "";
   closeMixedPolicyDialog();
   closeDeleteConfirmDialog();
+  closeStrataReminder();
   elements.customerCards.replaceChildren();
   elements.formattedCustomerDetails.replaceChildren();
   elements.outcomeCards.replaceChildren();
