@@ -494,13 +494,12 @@ function cmdBeamRows(cmd) {
 }
 
 function policyDisplayValue(policy) {
-  const productCode = policy.product_code?.trim();
-  const policyNumber = productCode
-    ? `${policy.contract_number} (${productCode})`
-    : policy.contract_number;
-  return [policyNumber, policy.contract_role_type, policy.contract_source_system]
+  const details = [policy.product_code, policy.contract_role_type, policy.contract_source_system]
+    .map((value) => value?.trim())
     .filter(Boolean)
+    .map((value) => `(${value})`)
     .join(" ");
+  return details ? `${policy.contract_number}\n${details}` : policy.contract_number;
 }
 
 function cdlRows(cdl, formatted = false) {
@@ -637,9 +636,11 @@ function createFormattedDetailsCard(customer) {
     ["CDL", formattedCdlRows],
   ];
   const text = sections.map(([system, rows]) => (
-    `${system}: ${rows.map(
-      ([label, value]) => `${label}: ${displayValue(value).replaceAll("\n", " ")}`
-    ).join(", ")}`
+    `${system}: ${rows.map(([label, value]) => {
+      const text = displayValue(value);
+      const isCmdPolicy = system === "CMDM" && /^(Active|Inactive VIXA) Policy \d+$/.test(label);
+      return `${label}: ${isCmdPolicy ? text : text.replaceAll("\n", " ")}`;
+    }).join(", ")}`
   )).join("\n\n");
   return createCopyableTextPanel("Formatted customer details", text);
 }
