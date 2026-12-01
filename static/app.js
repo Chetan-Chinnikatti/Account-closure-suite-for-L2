@@ -35,6 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "console", "clearConsoleButton", "rawToggle", "connectionDot",
     "connectionStatus", "consolePanel", "toggleConsoleButton",
     "mixedPolicyDialog", "mixedPolicyYesButton", "mixedPolicyNoButton",
+    "deleteConfirmDialog", "deleteConfirmYesButton", "deleteConfirmNoButton",
     "sessionPanel", "sessionStatus", "endSessionButton",
     "sessionWarning", "stayButton",
     "deletionSummarySection", "deletionSummaryText", "deletionSummaryCopy",
@@ -49,6 +50,16 @@ document.addEventListener("DOMContentLoaded", () => {
     "Copy deletion summary"
   ));
   elements.deleteButton.addEventListener("click", requestDeletion);
+  elements.deleteConfirmYesButton.addEventListener("click", () => {
+    if (!elements.deleteConfirmDialog.open) return;
+    closeDeleteConfirmDialog();
+    deleteCustomer(false);
+  });
+  elements.deleteConfirmNoButton.addEventListener("click", () => {
+    closeDeleteConfirmDialog();
+    elements.deleteButton.focus();
+  });
+  elements.deleteConfirmDialog.addEventListener("cancel", (event) => event.preventDefault());
   elements.mixedPolicyYesButton.addEventListener("click", confirmMixedPolicyClosure);
   elements.mixedPolicyNoButton.addEventListener("click", declineMixedPolicyClosure);
   // The closure decision must be made explicitly with Yes or No.
@@ -290,7 +301,12 @@ function requestDeletion() {
     elements.mixedPolicyNoButton.focus();
     return;
   }
-  deleteCustomer(false);
+  elements.deleteConfirmDialog.showModal();
+  elements.deleteConfirmNoButton.focus();
+}
+
+function closeDeleteConfirmDialog() {
+  if (elements.deleteConfirmDialog.open) elements.deleteConfirmDialog.close();
 }
 
 function confirmMixedPolicyClosure() {
@@ -830,6 +846,7 @@ function resetWorkflowAfterSearch() {
   elements.deletionWarning.hidden = true;
   elements.deletionWarning.textContent = "";
   closeMixedPolicyDialog();
+  closeDeleteConfirmDialog();
   elements.deleteButton.disabled = false;
   elements.deleteButton.textContent = "Confirm Delete";
   elements.commentsSection.hidden = true;
@@ -853,6 +870,7 @@ function purgeFrontendState() {
   elements.deletionWarning.hidden = true;
   elements.deletionWarning.textContent = "";
   closeMixedPolicyDialog();
+  closeDeleteConfirmDialog();
   elements.customerCards.replaceChildren();
   elements.formattedCustomerDetails.replaceChildren();
   elements.outcomeCards.replaceChildren();

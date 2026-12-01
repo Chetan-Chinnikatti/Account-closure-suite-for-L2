@@ -145,6 +145,18 @@
     </div>
   </dialog>
 
-  <script src="/static/app.js?v=20261201-2" defer></script>
+  <dialog id="deleteConfirmDialog" aria-labelledby="deleteConfirmDialogTitle" aria-describedby="deleteConfirmDialogMessage"
+          class="w-full max-w-md rounded-xl p-0 shadow-xl backdrop:bg-slate-900/50">
+    <div class="p-6">
+      <h2 id="deleteConfirmDialogTitle" class="text-lg font-bold text-slate-900">🗑️ Delete Account?</h2>
+      <p id="deleteConfirmDialogMessage" class="mt-3 text-sm text-slate-700">Would you like to proceed with deletion?</p>
+      <div class="mt-6 flex justify-end gap-3">
+        <button id="deleteConfirmNoButton" type="button" class="rounded-lg border border-slate-300 bg-white px-5 py-2.5 font-semibold text-slate-700 hover:bg-slate-50">No</button>
+        <button id="deleteConfirmYesButton" type="button" class="rounded-lg bg-red-600 px-5 py-2.5 font-semibold text-white hover:bg-red-700">Yes</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/static/app.js?v=20261201-3" defer></script>
 </body>
 </html>
